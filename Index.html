@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>3D Runner Game</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #111;
+      font-family: sans-serif;
+      touch-action: none;
+      user-select: none;
+    }
+    #ui {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #fff;
+      font-size: 24px;
+      font-weight: bold;
+      z-index: 10;
+    }
+    #gameover {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #fff;
+      text-align: center;
+      display: none;
+      background: rgba(0, 0, 0, 0.8);
+      padding: 30px;
+      border-radius: 15px;
+      z-index: 20;
+    }
+    button {
+      margin-top: 15px;
+      padding: 12px 24px;
+      font-size: 18px;
+      border: none;
+      border-radius: 8px;
+      background-color: #00d2ff;
+      color: #000;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">SCORE: <span id="score">0</span></div>
+  <div id="gameover">
+    <h2>GAME OVER</h2>
+    <p>最終スコア: <span id="finalScore">0</span></p>
+    <button onclick="resetGame()">もう一回遊ぶ</button>
+  </div>
+
+  <script src="https://cloudflare.com"></script>
+  <script>
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x111122, 10, 50);
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 4, 8);
+    camera.lookAt(0, 0, -5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x111122);
+    document.body.appendChild(renderer.domElement);
+
+    const light = new THREE.DirectionalLight(0xffffff, 1);
+    light.position.set(5, 10, 7);
+    scene.add(light);
+    scene.add(new THREE.AmbientLight(0x404040));
+
+    const grid = new THREE.GridHelper(40, 40, 0x00d2ff, 0x222244);
+    scene.add(grid);
+
+    const playerGeo = new THREE.BoxGeometry(1, 1, 1);
+    const playerMat = new THREE.MeshPhongMaterial({ color: 0x00d2ff });
+    const player = new THREE.Mesh(playerGeo, playerMat);
+    player.position.y = 0.5;
+    scene.add(player);
+
+    let obstacles = [];
+    let score = 0;
+    let isGameOver = false;
+    let targetX = 0;
+    let speed = 0.3;
+
+    function handleInput(clientX) {
+      if (isGameOver) return;
+      if (clientX < window.innerWidth / 2) {
+        targetX = Math.max(-4, targetX - 2);
+      } else {
+        targetX = Math.min(4, targetX + 2);
+      }
+    }
+
+    window.addEventListener('touchstart', (e) => handleInput(e.touches[0].clientX));
+    window.addEventListener('mousedown', (e) => handleInput(e.clientX));
+
+    function spawnObstacle() {
+      if (isGameOver) return;
+      const geo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
+      const mat = new THREE.MeshPhongMaterial({ color: 0xff3366 });
+      const obs = new THREE.Mesh(geo, mat);
+      const lanes = [-4, -2, 0, 2, 4];
+      obs.position.x = lanes[Math.floor(Math.random() * lanes.length)];
+      obs.position.y = 0.75;
+      obs.position.z = -45;
+      scene.add(obs);
+      obstacles.push(obs);
+    }
+
+    setInterval(spawnObstacle, 700);
+
+    function resetGame() {
+      obstacles.forEach(obs => scene.remove(obs));
+      obstacles = [];
+      score = 0;
+      speed = 0.3;
+      targetX = 0;
+      player.position.x = 0;
+      isGameOver = false;
+      document.getElementById('score').innerText = score;
+      document.getElementById('gameover').style.display = 'none';
+      animate();
+    }
+
+    function animate() {
+      if (isGameOver) return;
+      requestAnimationFrame(animate);
+
+      player.position.x += (targetX - player.position.x) * 0.2;
+      grid.position.z = (grid.position.z + speed) % 1;
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        let obs = obstacles[i];
+        obs.position.z += speed;
+
+        if (Math.abs(player.position.x - obs.position.x) < 1.1 &&
+            Math.abs(player.position.z - obs.position.z) < 1.1) {
+          isGameOver = true;
+          document.getElementById('finalScore').innerText = score;
+          document.getElementById('gameover').style.display = 'block';
+        }
+
+        if (obs.position.z > 10) {
+          scene.remove(obs);
+          obstacles.splice(i, 1);
+          score += 10;
+          speed += 0.002;
+          document.getElementById('score').innerText = score;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
